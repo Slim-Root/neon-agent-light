@@ -1,0 +1,32 @@
+name: release
+
+# 推送 v 開頭的標籤(例如 v1.0.0)就會測試、編譯並建立 Release。
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - run: go mod tidy
+      - run: go test ./...
+      - name: Build
+        run: |
+          mkdir out
+          go build -trimpath -ldflags "-H=windowsgui -s -w" -o out/AgentLight.exe .
+          go build -trimpath -ldflags "-s -w" -o out/statusline-tap.exe ./statusline-tap
+          Copy-Item README.md, README.zh-TW.md, LICENSE, assets/OFL.txt out
+          Compress-Archive -Path out/* -DestinationPath neon-agent-light-windows-x64.zip
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create $env:GITHUB_REF_NAME neon-agent-light-windows-x64.zip --title $env:GITHUB_REF_NAME --generate-notes
